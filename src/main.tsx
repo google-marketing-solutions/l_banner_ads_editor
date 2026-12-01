@@ -17,16 +17,38 @@
 
 import './index.css';
 
-import {StrictMode} from 'react';
+import * as React from 'react';
+import {StrictMode, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 
 import {App} from './App';
+import {AspectConverterPage} from './components/AspectConverter';
+
+/** Address-bar hash that opens the aspect ratio converter. */
+const CONVERTER_HASH = '#/convert';
+
+/** Shows the aspect ratio converter at `#/convert`, the editor otherwise. */
+function Root(): React.ReactElement {
+  const [hash, setHash] = useState(window.location.hash);
+
+  useEffect(() => {
+    const onHashChange = (): void => {
+      setHash(window.location.hash);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, []);
+
+  return hash === CONVERTER_HASH ? <AspectConverterPage /> : <App />;
+}
 
 const rootElement = document.getElementById('root');
 if (rootElement != null) {
   createRoot(rootElement).render(
     <StrictMode>
-      <App />
+      <Root />
     </StrictMode>,
   );
 }

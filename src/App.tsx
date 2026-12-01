@@ -309,6 +309,9 @@ export function App(): React.ReactElement {
           </div>
         </div>
         <div className="header-right">
+          <a href="#/convert" className="header-link">
+            Aspect Ratio Converter
+          </a>
           <a href="#workflow-guide" className="header-link">
             Workflow Guide
           </a>
