@@ -58,6 +58,30 @@ async function yieldBrowserFrame(canvas: HTMLCanvasElement): Promise<void> {
   bitmap.close();
 }
 
+/** Longest time to wait for a single seek before drawing anyway. */
+const SEEK_TIMEOUT_MS = 5000;
+
+/**
+ * Moves the video to `timeSec` and resolves once the browser reports the seek
+ * as finished, so the next draw shows the frame at that time. The export loop
+ * has to wait on this event: an awaited ImageBitmap resolves without giving
+ * the seek a chance to complete, which leaves the first frame on screen.
+ */
+function seekVideoTo(video: HTMLVideoElement, timeSec: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let timeoutId = 0;
+    const finish = (): void => {
+      window.clearTimeout(timeoutId);
+      video.removeEventListener('seeked', finish);
+      resolve();
+    };
+    video.addEventListener('seeked', finish);
+    // One unreadable frame must not hang the whole export.
+    timeoutId = window.setTimeout(finish, SEEK_TIMEOUT_MS);
+    video.currentTime = timeSec;
+  });
+}
+
 /** Decodes an audio track from a media blob URL using Web Audio API. */
 async function extractFullAudioBuffer(
   url: string,
@@ -376,14 +400,11 @@ export const VideoExporter: React.FC<VideoExporterProps> = ({
     const frameDurationUs = Math.round((1 / fps) * 1_000_000);
 
     for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
-      const timestampSec = Math.min(duration - 0.001, frameIdx / fps);
-      video.currentTime = timestampSec;
-
-      let waitGuards = 0;
-      while (video.seeking && waitGuards < 60) {
-        await yieldBrowserFrame(workCanvas);
-        waitGuards++;
-      }
+      // Sample the middle of each output frame's time slot. Seeking to the
+      // exact slot boundary lands on the previous source frame for about one
+      // frame in three, which shows up as judder.
+      const timestampSec = Math.min(duration - 0.001, (frameIdx + 0.5) / fps);
+      await seekVideoTo(video, timestampSec);
 
       drawAdFrame(workCanvas, template, variation, {
         isPreview: false,
