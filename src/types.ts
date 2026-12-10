@@ -33,6 +33,9 @@ export type HorizontalAlign = 'left' | 'center' | 'right';
 /** Vertical text alignment options. */
 export type VerticalAlign = 'top' | 'middle' | 'bottom';
 
+/** Font weight options for Canvas 2D typography. */
+export type TextFontWeight = 'normal' | 'bold' | '900';
+
 /** Bounding box and typography settings for a template text region. */
 export interface TextBoxConfig {
   readonly id: string;
@@ -44,7 +47,14 @@ export interface TextBoxConfig {
   readonly fontSize: number;
   readonly maxLines?: number;
   readonly defaultFontFamily?: string;
+  readonly fontWeight?: TextFontWeight;
   readonly color: string;
+  readonly backgroundColor?: string;
+  readonly borderColor?: string;
+  readonly borderWidth?: number;
+  readonly borderRadius?: number;
+  readonly paddingX?: number;
+  readonly paddingY?: number;
   readonly direction: TextDirection;
   readonly align: HorizontalAlign;
   readonly vAlign: VerticalAlign;
@@ -80,6 +90,12 @@ export interface TemplateConfig {
   /** Height of the horizontal top/bottom L-Banner bar in pixels (out of 1080). */
   readonly lHeight: number;
   readonly backgroundColor: string;
+  /** Optional subtle two-stop linear gradient for the L-Banner surface. */
+  readonly backgroundGradient?: readonly [string, string];
+  /** Optional accent hairline drawn along the inner edge of the video cutout. */
+  readonly accentColor?: string;
+  /** Optional thin brand accent stripe drawn along the top edge of the frame. */
+  readonly topStripeColor?: string;
   readonly textBoxes: TextBoxConfig[];
   readonly logo?: LogoConfig;
   readonly extraLogos?: ExtraLogoAsset[];

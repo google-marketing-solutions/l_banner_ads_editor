@@ -23,6 +23,8 @@
 import {
   ChevronDown,
   ChevronRight,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
   Layers,
   Layout,
@@ -256,6 +258,7 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
     {},
   );
   const [isExtraLogosOpen, setIsExtraLogosOpen] = useState<boolean>(false);
+  const [showGuides, setShowGuides] = useState<boolean>(false);
 
   const toggleCoords = (id: string): void => {
     setExpandedCoords((prev) => ({...prev, [id]: !prev[id]}));
@@ -272,6 +275,7 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
       if (!isCancelled && canvasRef.current != null) {
         drawAdFrame(canvasRef.current, template, selectedVariation, {
           isPreview: true,
+          showGuides,
           hoveredBoxId: hoveredBoxId ?? undefined,
           draggedBoxId: draggingState?.boxId,
         });
@@ -297,16 +301,33 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
 
     const extraText = allTextChars.join('');
 
-    void Promise.all(
-      Array.from(fontsToEnsure).map((f) => warmUpFontGlyphs(f, extraText)),
-    ).then(() => {
+    const logoUrls: string[] = [];
+    if (template.logo?.url != null && template.logo.url !== '') {
+      logoUrls.push(template.logo.url);
+    }
+    if (template.extraLogos != null) {
+      for (const extra of template.extraLogos) {
+        if (extra.url !== '') {
+          logoUrls.push(extra.url);
+        }
+      }
+    }
+
+    void Promise.all([
+      ...Array.from(fontsToEnsure).map((f) => warmUpFontGlyphs(f, extraText)),
+      ...logoUrls.map((url) =>
+        preloadLogoImage(url).catch((err) => {
+          console.warn(`Logo preload warning for ${url}:`, err);
+        }),
+      ),
+    ]).then(() => {
       renderCanvas();
     });
 
     return () => {
       isCancelled = true;
     };
-  }, [template, selectedVariation, hoveredBoxId, draggingState]);
+  }, [template, selectedVariation, hoveredBoxId, draggingState, showGuides]);
 
   const getCanvasCoords = (
     e: React.MouseEvent<HTMLCanvasElement>,
@@ -575,17 +596,24 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
     }
   };
 
+  const handleBoxUpdates = (
+    boxId: string,
+    updates: Partial<TextBoxConfig>,
+  ): void => {
+    onUpdateTemplate((prev) => ({
+      ...prev,
+      textBoxes: prev.textBoxes.map((b) =>
+        b.id === boxId ? {...b, ...updates} : b,
+      ),
+    }));
+  };
+
   const handleBoxChange = (
     boxId: string,
     field: keyof TextBoxConfig,
     value?: string | number,
   ): void => {
-    onUpdateTemplate((prev) => ({
-      ...prev,
-      textBoxes: prev.textBoxes.map((b) =>
-        b.id === boxId ? {...b, [field]: value} : b,
-      ),
-    }));
+    handleBoxUpdates(boxId, {[field]: value});
   };
 
   const handleAddTextBox = (): void => {
@@ -606,7 +634,7 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
       height: 120,
       fontSize: 48,
       defaultFontFamily: 'Noto Sans JP',
-      color: '#FFFFFF',
+      color: isTop ? '#13294B' : '#FFFFFF',
       direction: 'horizontal',
       align: 'center',
       vAlign: 'middle',
@@ -864,6 +892,16 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
             <div className="flex items-center gap-2 text-[11px] text-gray-400">
               <Move size={12} className="text-rose-400" />
               <span>Drag boxes to move • Drag corners to resize</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowGuides((prev) => !prev);
+                }}
+                className="btn btn-outline px-2 py-0.5 text-[10px] flex items-center gap-1"
+                title="Toggle layout guide boxes on preview">
+                {showGuides ? <Eye size={11} /> : <EyeOff size={11} />}
+                <span>{showGuides ? 'Guides On' : 'Guides Off'}</span>
+              </button>
             </div>
           </div>
 
@@ -919,7 +957,10 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
           </div>
 
           {/* Preset Selector */}
-          <div className="grid grid-cols-3 gap-2">
+          <div
+            className={`grid gap-2 ${
+              DEFAULT_TEMPLATES.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'
+            }`}>
             {DEFAULT_TEMPLATES.map((preset) => {
               const isActive = template.id === preset.id;
               return (
@@ -1410,31 +1451,85 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
                     </div>
                   </div>
 
-                  {/* Collapsible X / Y / Width / Height Coordinates */}
+                  {/* Collapsible X / Y / Width / Height Coordinates & Pill BG */}
                   {expandedCoords[box.id] && (
-                    <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[#24243a]/60">
-                      {COORD_FIELDS.map((coord) => (
-                        <div key={coord}>
-                          <label className="text-[9px] text-gray-400 uppercase block">
-                            {coord} (px)
-                          </label>
-                          <input
-                            type="number"
-                            value={box[coord]}
-                            onChange={(e) => {
-                              const parsed = Number(e.target.value);
-                              if (Number.isFinite(parsed)) {
-                                handleBoxChange(
-                                  box.id,
-                                  coord,
-                                  Math.max(0, Math.round(parsed)),
-                                );
-                              }
-                            }}
-                            className="w-full px-1.5 py-1 text-[11px] font-mono"
-                          />
+                    <div className="flex flex-col gap-2 pt-2 border-t border-[#24243a]/60">
+                      <div className="grid grid-cols-4 gap-2">
+                        {COORD_FIELDS.map((coord) => (
+                          <div key={coord}>
+                            <label className="text-[9px] text-gray-400 uppercase block">
+                              {coord} (px)
+                            </label>
+                            <input
+                              type="number"
+                              value={box[coord]}
+                              onChange={(e) => {
+                                const parsed = Number(e.target.value);
+                                if (Number.isFinite(parsed)) {
+                                  handleBoxChange(
+                                    box.id,
+                                    coord,
+                                    Math.max(0, Math.round(parsed)),
+                                  );
+                                }
+                              }}
+                              className="w-full px-1.5 py-1 text-[11px] font-mono"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[9px] text-gray-400 uppercase">
+                          Pill / Box Fill (背景色)
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {box.backgroundColor != null &&
+                          box.backgroundColor !== '' ? (
+                            <>
+                              <input
+                                type="color"
+                                value={box.backgroundColor}
+                                onChange={(e) => {
+                                  handleBoxChange(
+                                    box.id,
+                                    'backgroundColor',
+                                    e.target.value,
+                                  );
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleBoxUpdates(box.id, {
+                                    backgroundColor: '',
+                                    borderColor: '',
+                                    borderWidth: 0,
+                                    borderRadius: 0,
+                                    paddingX: 0,
+                                    paddingY: 0,
+                                  });
+                                }}
+                                className="btn btn-outline px-1.5 py-0.5 text-[10px] text-gray-300">
+                                Clear
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleBoxUpdates(box.id, {
+                                  backgroundColor: '#BE123C',
+                                  borderRadius: 28,
+                                  paddingX: 20,
+                                  paddingY: 10,
+                                });
+                              }}
+                              className="btn btn-outline px-2 py-0.5 text-[10px]">
+                              + Add Pill BG
+                            </button>
+                          )}
                         </div>
-                      ))}
+                      </div>
                     </div>
                   )}
                 </div>

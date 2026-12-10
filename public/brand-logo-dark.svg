@@ -1,0 +1,35 @@
+<!--
+ Copyright 2026 Google LLC.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="160" viewBox="0 0 480 160" fill="none">
+  <defs>
+    <linearGradient id="navyPrism" x1="16" y1="20" x2="112" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="goldAccent" x1="36" y1="40" x2="96" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="55%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+  </defs>
+  <polygon points="66,18 118,80 66,142 14,80" fill="url(#navyPrism)"/>
+  <polygon points="66,18 118,80 66,74" fill="#3B82F6" fill-opacity="0.28"/>
+  <polygon points="66,40 96,80 66,120 36,80" fill="url(#goldAccent)"/>
+  <polygon points="66,58 80,80 66,102 52,80" fill="#FAF6EE"/>
+  <text x="140" y="84" font-family="'Fira Sans', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif" font-size="52" font-weight="800" letter-spacing="4" fill="#13294B">KAZANE</text>
+  <rect x="142" y="98" width="54" height="4" rx="2" fill="#C99B3B"/>
+  <text x="206" y="114" font-family="'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif" font-size="22" font-weight="700" letter-spacing="3" fill="#475569">カザネカード公式</text>
+</svg>
