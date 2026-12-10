@@ -105,17 +105,21 @@ function clampBoxesToNewDimensions(
   newLWidth: number,
   newLHeight: number,
 ): Pick<TemplateConfig, 'textBoxes' | 'logo' | 'extraLogos'> {
-  const isLeft = prevTemplate.type === 'bottom-left';
+  const isLeft =
+    prevTemplate.type === 'bottom-left' || prevTemplate.type === 'top-left';
+  const isTop = prevTemplate.type === 'top-left';
   const padding = 20;
 
   const updatedTextBoxes = prevTemplate.textBoxes.map((box) => {
     const updated = {...box};
-    const isSideVerticalBox =
-      box.direction === 'vertical' ||
-      box.id.includes('left') ||
-      box.id.includes('right');
+    const isInHorizontalBar = isTop
+      ? updated.y < prevTemplate.lHeight - 10
+      : updated.y >= 1080 - prevTemplate.lHeight - 40;
+    const isInSideBar = isLeft
+      ? updated.x < prevTemplate.lWidth - 10 && !isInHorizontalBar
+      : updated.x >= 1920 - prevTemplate.lWidth - 40 && !isInHorizontalBar;
 
-    if (isSideVerticalBox && updated.y < 1080 - prevTemplate.lHeight) {
+    if (isInSideBar) {
       const maxW = Math.max(60, newLWidth - padding * 2);
       if (updated.width > maxW) {
         updated.width = maxW;
@@ -130,22 +134,35 @@ function clampBoxesToNewDimensions(
           updated.x = rightBarStart + padding;
         }
       }
+      if (isTop && updated.y < newLHeight + padding) {
+        updated.y = Math.min(1080 - 40 - padding, newLHeight + padding);
+        const maxRemainingH = Math.max(40, 1080 - updated.y - padding);
+        if (updated.height > maxRemainingH) {
+          updated.height = maxRemainingH;
+        }
+      }
     }
 
-    if (updated.y >= 1080 - prevTemplate.lHeight - 40) {
-      const bottomBarStart = 1080 - newLHeight;
+    if (isInHorizontalBar) {
       const maxH = Math.max(40, newLHeight - padding * 2);
       if (updated.height > maxH) {
         updated.height = maxH;
       }
-      if (updated.y < bottomBarStart + padding) {
-        updated.y = bottomBarStart + padding;
-      }
-      if (updated.y + updated.height > 1080 - padding) {
-        updated.y = Math.max(
-          bottomBarStart + padding,
-          1080 - updated.height - padding,
-        );
+      if (isTop) {
+        if (updated.y + updated.height > newLHeight - padding) {
+          updated.y = Math.max(padding, newLHeight - updated.height - padding);
+        }
+      } else {
+        const bottomBarStart = 1080 - newLHeight;
+        if (updated.y < bottomBarStart + padding) {
+          updated.y = bottomBarStart + padding;
+        }
+        if (updated.y + updated.height > 1080 - padding) {
+          updated.y = Math.max(
+            bottomBarStart + padding,
+            1080 - updated.height - padding,
+          );
+        }
       }
     }
 
@@ -155,18 +172,44 @@ function clampBoxesToNewDimensions(
   let updatedLogo: LogoConfig | undefined = prevTemplate.logo;
   if (updatedLogo != null) {
     const logoCopy = {...updatedLogo};
+    const isLogoInTopBar = isTop && logoCopy.y < prevTemplate.lHeight - 10;
+    const isLogoInBottomBar =
+      !isTop && logoCopy.y >= 1080 - prevTemplate.lHeight - 40;
+    const isLogoInLeftSideBar =
+      isTop && !isLogoInTopBar && logoCopy.x < prevTemplate.lWidth - 10;
+    const isLogoInSideColumn =
+      (isLeft && logoCopy.x < prevTemplate.lWidth) ||
+      (!isLeft && logoCopy.x >= 1920 - prevTemplate.lWidth - 40);
+
     const maxLogoW = Math.max(60, newLWidth - padding * 2);
     const maxLogoH = Math.max(40, newLHeight - padding * 2);
-    if (logoCopy.width > maxLogoW) logoCopy.width = maxLogoW;
-    if (logoCopy.height > maxLogoH) logoCopy.height = maxLogoH;
+    if (isLogoInSideColumn && logoCopy.width > maxLogoW) {
+      logoCopy.width = maxLogoW;
+    }
 
-    const bottomBarStart = 1080 - newLHeight;
-    if (logoCopy.y >= 1080 - prevTemplate.lHeight - 40) {
+    if (isLogoInTopBar) {
+      if (logoCopy.height > maxLogoH) logoCopy.height = maxLogoH;
+      logoCopy.y = Math.max(
+        padding / 2,
+        Math.min(newLHeight - logoCopy.height - padding / 2, logoCopy.y),
+      );
+    } else if (isLogoInLeftSideBar) {
+      if (logoCopy.y < newLHeight + padding) {
+        logoCopy.y = Math.min(1080 - 40 - padding, newLHeight + padding);
+        const maxRemainingH = Math.max(40, 1080 - logoCopy.y - padding);
+        if (logoCopy.height > maxRemainingH) {
+          logoCopy.height = maxRemainingH;
+        }
+      }
+    } else if (isLogoInBottomBar) {
+      if (logoCopy.height > maxLogoH) logoCopy.height = maxLogoH;
+      const bottomBarStart = 1080 - newLHeight;
       logoCopy.y = Math.max(
         bottomBarStart + padding / 2,
         Math.min(1080 - logoCopy.height - padding / 2, logoCopy.y),
       );
     }
+
     if (isLeft && logoCopy.x < prevTemplate.lWidth) {
       logoCopy.x = Math.max(
         padding,
@@ -524,17 +567,10 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
     if (found != null) {
       onUpdateTemplate({
         ...found,
-        backgroundColor: template.backgroundColor,
-        lWidth: template.lWidth,
-        lHeight: template.lHeight,
-        logo:
-          found.logo != null
-            ? {
-                ...found.logo,
-                url: template.logo?.url ?? found.logo.url,
-              }
-            : undefined,
-        extraLogos: template.extraLogos ?? [],
+        textBoxes: found.textBoxes.map((b) => ({...b})),
+        logo: found.logo != null ? {...found.logo} : undefined,
+        extraLogos:
+          found.extraLogos != null ? found.extraLogos.map((e) => ({...e})) : [],
       });
     }
   };
@@ -555,9 +591,11 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
   const handleAddTextBox = (): void => {
     const newIndex = template.textBoxes.length + 1;
     const newId = `box-custom-${Date.now()}`;
-    const isBottomLeft = template.type === 'bottom-left';
-    const defaultX = isBottomLeft ? template.lWidth + 60 : 80;
-    const defaultY = 1080 - template.lHeight + 40;
+    const isLeft =
+      template.type === 'bottom-left' || template.type === 'top-left';
+    const isTop = template.type === 'top-left';
+    const defaultX = isLeft ? template.lWidth + 60 : 80;
+    const defaultY = isTop ? 40 : 1080 - template.lHeight + 40;
 
     const newBox: TextBoxConfig = {
       id: newId,
@@ -610,18 +648,22 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
     const defaultMatch =
       DEFAULT_TEMPLATES.find((t) => t.id === template.id) ??
       DEFAULT_TEMPLATES[0];
+    const resetExtraLogos =
+      defaultMatch.extraLogos != null
+        ? defaultMatch.extraLogos.map((e) => ({...e}))
+        : [];
     onUpdateTemplate({
       ...defaultMatch,
       textBoxes: defaultMatch.textBoxes.map((b) => ({...b})),
       logo: defaultMatch.logo != null ? {...defaultMatch.logo} : undefined,
-      extraLogos: [],
+      extraLogos: resetExtraLogos,
     });
     onUpdateGlobalStyle({
       backgroundColor: defaultMatch.backgroundColor,
       lWidth: defaultMatch.lWidth,
       lHeight: defaultMatch.lHeight,
       logoUrl: defaultMatch.logo?.url,
-      extraLogos: [],
+      extraLogos: resetExtraLogos,
     });
   };
 
@@ -638,8 +680,11 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
       console.warn('Logo decode warning:', err);
     }
 
-    const defaultX = template.type === 'bottom-left' ? 40 : 1920 - 380;
-    const defaultY = 1080 - 220;
+    const isLeft =
+      template.type === 'bottom-left' || template.type === 'top-left';
+    const isTop = template.type === 'top-left';
+    const defaultX = isLeft ? 40 : 1920 - 380;
+    const defaultY = isTop ? 36 : 1080 - 220;
 
     onUpdateTemplate((prev) => ({
       ...prev,
@@ -727,11 +772,13 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
     }
 
     const count = (template.extraLogos?.length ?? 0) + 1;
-    const isBottomLeft = template.type === 'bottom-left';
-    const defaultX = isBottomLeft
-      ? 60 + ((count * 30) % 200)
-      : 1920 - 340 - ((count * 30) % 200);
-    const defaultY = 1080 - 200;
+    const isLeft =
+      template.type === 'bottom-left' || template.type === 'top-left';
+    const isTop = template.type === 'top-left';
+    const defaultX = isLeft
+      ? 60 + ((count * 30) % 120)
+      : 1920 - 340 - ((count * 30) % 120);
+    const defaultY = isTop ? template.lHeight + 40 : 1080 - 200;
 
     const newExtra: ExtraLogoAsset = {
       id: `extra-logo-${Date.now()}`,
@@ -872,7 +919,7 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
           </div>
 
           {/* Preset Selector */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {DEFAULT_TEMPLATES.map((preset) => {
               const isActive = template.id === preset.id;
               return (
@@ -882,16 +929,16 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
                   onClick={() => {
                     handlePresetChange(preset.id);
                   }}
-                  className={`p-2.5 rounded-lg border text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`p-2 rounded-lg border text-[11px] font-semibold transition flex flex-col items-center justify-center gap-1 cursor-pointer text-center ${
                     isActive
                       ? 'bg-rose-500/15 border-rose-500/50 text-white'
                       : 'bg-[#12121e] border-[#24243a] text-gray-400 hover:text-white'
                   }`}>
                   <Layout
-                    size={14}
+                    size={13}
                     className={isActive ? 'text-rose-400' : ''}
                   />
-                  {preset.name}
+                  <span>{preset.name}</span>
                 </button>
               );
             })}
@@ -927,7 +974,9 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
 
             <div>
               <label className="text-[10px] text-gray-400 font-semibold uppercase block mb-1">
-                Bottom Height (px)
+                {template.type === 'top-left'
+                  ? 'Top Height (px)'
+                  : 'Bottom Height (px)'}
               </label>
               <input
                 type="number"

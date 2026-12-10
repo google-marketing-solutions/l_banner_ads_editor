@@ -25,8 +25,9 @@ import {
 } from './canvas';
 
 describe('canvas rendering utilities', () => {
-  it('provides bottom-left and bottom-right default L-Banner templates', () => {
+  it('provides top-left, bottom-left, and bottom-right default L-Banner templates', () => {
     expect(DEFAULT_TEMPLATES.map((tpl) => tpl.type)).toEqual([
+      'top-left',
       'bottom-left',
       'bottom-right',
     ]);
@@ -98,5 +99,26 @@ describe('canvas rendering utilities', () => {
     });
 
     expect(fillRectSpy).toHaveBeenCalledWith(0, 0, 1920, 1080);
+  });
+
+  it('positions video cutout at (lWidth, lHeight) for top-left templates', () => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d')!;
+    const clearRectSpy = spyOn(ctx, 'clearRect').and.callThrough();
+
+    drawAdFrame(
+      canvas,
+      {
+        ...DEFAULT_TEMPLATES[0],
+        type: 'top-left',
+        lWidth: 420,
+        lHeight: 200,
+        textBoxes: [],
+        logo: undefined,
+      },
+      {id: 'var-1', name: 'Pattern_1', texts: {}, fontSizes: {}},
+    );
+
+    expect(clearRectSpy).toHaveBeenCalledWith(420, 200, 1500, 880);
   });
 });

@@ -90,7 +90,10 @@ export function App(): React.ReactElement {
     lWidth: DEFAULT_TEMPLATES[0].lWidth,
     lHeight: DEFAULT_TEMPLATES[0].lHeight,
     logoUrl: DEFAULT_TEMPLATES[0].logo?.url,
-    extraLogos: [],
+    extraLogos:
+      DEFAULT_TEMPLATES[0].extraLogos != null
+        ? DEFAULT_TEMPLATES[0].extraLogos.map((e) => ({...e}))
+        : [],
   }));
 
   const currentBaseTemplate =
@@ -126,7 +129,22 @@ export function App(): React.ReactElement {
       typeof updater === 'function' ? updater(template) : updater;
 
     if (nextTemplate.id !== activeTemplateId) {
+      const targetTemplate = templateMap[nextTemplate.id] ?? nextTemplate;
+      const customUploadedLogo =
+        globalStyle.logoUrl != null && globalStyle.logoUrl.startsWith('blob:')
+          ? globalStyle.logoUrl
+          : undefined;
       setActiveTemplateId(nextTemplate.id);
+      setGlobalStyle({
+        backgroundColor: targetTemplate.backgroundColor,
+        lWidth: targetTemplate.lWidth,
+        lHeight: targetTemplate.lHeight,
+        logoUrl: customUploadedLogo ?? targetTemplate.logo?.url,
+        extraLogos:
+          targetTemplate.extraLogos != null
+            ? targetTemplate.extraLogos.map((e) => ({...e}))
+            : [],
+      });
       return;
     }
 
@@ -161,6 +179,7 @@ export function App(): React.ReactElement {
       id: 'var-1',
       name: 'Pattern_A_限定訴求',
       texts: {
+        'box-top-main': '新規ご入会で最大10,000ptプレゼント！',
         'box-left': '期間限定キャンペーン開催中',
         'box-bottom-main': '新規ご入会で最大10,000ptプレゼント！',
         'box-bottom-cta': '詳しくは「検索」',
@@ -186,6 +205,7 @@ export function App(): React.ReactElement {
       id: 'var-2',
       name: 'Pattern_B_特典訴求',
       texts: {
+        'box-top-main': '最短5分で即時発行・ポイント2倍！',
         'box-left': '年会費永年無料！今すぐ申込',
         'box-bottom-main': '最短5分で即時発行・ポイント2倍！',
         'box-bottom-cta': '今すぐチェック',
@@ -397,9 +417,10 @@ export function App(): React.ReactElement {
             </h3>
             <ol className="instruction-list">
               <li>
-                <strong>Step 1 (Design Layout)</strong>: Choose Left+Bottom or
-                Right+Bottom L-shape, adjust bar dimensions, upload brand logos,
-                and drag or resize text boxes directly on the 1920×1080 canvas.
+                <strong>Step 1 (Design Layout)</strong>: Choose Top+Left
+                (逆L字), Left+Bottom, or Right+Bottom L-shape, adjust bar
+                dimensions, upload brand logos or badges, and drag or resize
+                elements directly on the 1920×1080 canvas.
               </li>
               <li>
                 <strong>Step 2 (Batch Variations)</strong>: Add rows manually,

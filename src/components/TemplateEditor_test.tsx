@@ -66,7 +66,7 @@ describe('TemplateEditor component', () => {
       />,
     );
 
+    expect(markup).toContain('Top Main Copy (上メインコピー)');
     expect(markup).toContain('Left Vertical Area (左縦スペース)');
-    expect(markup).toContain('Bottom Main Copy (下メインコピー)');
   });
 });

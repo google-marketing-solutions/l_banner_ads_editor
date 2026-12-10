@@ -22,8 +22,53 @@
 
 import type {AdVariation, TemplateConfig, TextBoxConfig} from '../types';
 
-/** Default presets for Left & Bottom and Right & Bottom L-Banner templates. */
+/** Default presets for Top & Left, Left & Bottom, and Right & Bottom L-Banner templates. */
 export const DEFAULT_TEMPLATES: readonly TemplateConfig[] = [
+  {
+    id: 'l-top-left',
+    name: 'Top & Left 逆L字 (上+左L字)',
+    type: 'top-left',
+    lWidth: 420,
+    lHeight: 200,
+    backgroundColor: '#1E293B',
+    logo: {
+      url: '/test_logo.png',
+      x: 40,
+      y: 20,
+      width: 340,
+      height: 160,
+    },
+    textBoxes: [
+      {
+        id: 'box-top-main',
+        name: 'Top Main Copy (上メインコピー)',
+        x: 460,
+        y: 20,
+        width: 1400,
+        height: 160,
+        fontSize: 56,
+        defaultFontFamily: 'Noto Sans JP',
+        color: '#FACC15',
+        direction: 'horizontal',
+        align: 'left',
+        vAlign: 'middle',
+      },
+      {
+        id: 'box-left',
+        name: 'Left Vertical Area (左縦スペース)',
+        x: 40,
+        y: 240,
+        width: 340,
+        height: 780,
+        fontSize: 64,
+        defaultFontFamily: 'Noto Sans JP',
+        color: '#FFFFFF',
+        direction: 'vertical',
+        align: 'center',
+        vAlign: 'middle',
+      },
+    ],
+  },
   {
     id: 'l-bottom-left',
     name: 'Left & Bottom L-Shape (左+下L字)',
@@ -732,8 +777,11 @@ export function drawAdFrame(
 
   const videoWidth = width - template.lWidth;
   const videoHeight = height - template.lHeight;
-  const videoX = template.type === 'bottom-left' ? template.lWidth : 0;
-  const videoY = 0;
+  const videoX =
+    template.type === 'bottom-left' || template.type === 'top-left'
+      ? template.lWidth
+      : 0;
+  const videoY = template.type === 'top-left' ? template.lHeight : 0;
 
   ctx.clearRect(videoX, videoY, videoWidth, videoHeight);
 

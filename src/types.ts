@@ -22,7 +22,7 @@
 import type * as React from 'react';
 
 /** Supported L-Banner layout orientations on a 1920x1080 canvas. */
-export type LShapeType = 'bottom-left' | 'bottom-right';
+export type LShapeType = 'top-left' | 'bottom-left' | 'bottom-right';
 
 /** Supported text flow directions for Japanese and Latin typography. */
 export type TextDirection = 'horizontal' | 'vertical';
@@ -77,7 +77,7 @@ export interface TemplateConfig {
   readonly type: LShapeType;
   /** Width of the vertical L-Banner bar in pixels (out of 1920). */
   readonly lWidth: number;
-  /** Height of the horizontal bottom L-Banner bar in pixels (out of 1080). */
+  /** Height of the horizontal top/bottom L-Banner bar in pixels (out of 1080). */
   readonly lHeight: number;
   readonly backgroundColor: string;
   readonly textBoxes: TextBoxConfig[];
