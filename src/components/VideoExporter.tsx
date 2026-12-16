@@ -279,170 +279,192 @@ export const VideoExporter: React.FC<VideoExporterProps> = ({
 
     const video = document.createElement('video');
     video.src = sourceVideoUrl;
-    video.muted = true;
-    video.playsInline = true;
-    video.crossOrigin = 'anonymous';
+    try {
+      video.muted = true;
+      video.playsInline = true;
+      video.crossOrigin = 'anonymous';
 
-    await video.play();
-    video.pause();
-    video.currentTime = 0;
+      await video.play();
+      video.pause();
+      video.currentTime = 0;
 
-    const duration =
-      Number.isFinite(video.duration) && video.duration > 0
-        ? video.duration
-        : 5;
-    const fps = 30;
-    const totalFrames = Math.max(1, Math.ceil(duration * fps));
+      const duration =
+        Number.isFinite(video.duration) && video.duration > 0
+          ? video.duration
+          : 5;
+      const fps = 30;
+      const totalFrames = Math.max(1, Math.ceil(duration * fps));
 
-    let audioBuffer: AudioBuffer | null = null;
-    if (
-      includeAudio &&
-      typeof AudioEncoder !== 'undefined' &&
-      typeof AudioData !== 'undefined'
-    ) {
-      setProgressText(`${labelPrefix}Decoding audio track...`);
-      audioBuffer = await extractFullAudioBuffer(sourceVideoUrl);
-    }
-
-    const hasValidAudio = audioBuffer != null && audioBuffer.length > 0;
-    const audioSampleRate =
-      hasValidAudio && audioBuffer != null ? audioBuffer.sampleRate : 44100;
-    const audioChannels =
-      hasValidAudio && audioBuffer != null
-        ? Math.min(2, audioBuffer.numberOfChannels)
-        : 2;
-
-    const muxer = new Muxer({
-      target: new ArrayBufferTarget(),
-      video: {
-        codec: 'avc',
-        width: 1920,
-        height: 1080,
-      },
-      audio: hasValidAudio
-        ? {
-            codec: 'aac',
-            sampleRate: audioSampleRate,
-            numberOfChannels: audioChannels,
-          }
-        : undefined,
-      fastStart: 'in-memory',
-    });
-
-    const videoEncoder = new VideoEncoder({
-      output: (chunk, meta) => {
-        muxer.addVideoChunk(chunk, meta);
-      },
-      error: (err) => {
-        console.error('VideoEncoder error:', err);
-      },
-    });
-
-    videoEncoder.configure({
-      codec: 'avc1.640028',
-      width: 1920,
-      height: 1080,
-      bitrate: 8_000_000,
-      framerate: fps,
-    });
-
-    if (
-      hasValidAudio &&
-      audioBuffer != null &&
-      typeof AudioEncoder !== 'undefined' &&
-      typeof AudioData !== 'undefined'
-    ) {
-      try {
-        const audioEncoder = new AudioEncoder({
-          output: (chunk, meta) => {
-            muxer.addAudioChunk(chunk, meta);
-          },
-          error: (err) => {
-            console.warn('AudioEncoder error:', err);
-          },
-        });
-
-        audioEncoder.configure({
-          codec: 'mp4a.40.2',
-          sampleRate: audioSampleRate,
-          numberOfChannels: audioChannels,
-          bitrate: 128_000,
-        });
-
-        const totalSamples = audioBuffer.length;
-        const planarData = new Float32Array(totalSamples * audioChannels);
-        for (let ch = 0; ch < audioChannels; ch++) {
-          const channelData = audioBuffer.getChannelData(ch);
-          planarData.set(channelData, ch * totalSamples);
-        }
-
-        const audioData = new AudioData({
-          format: 'f32-planar',
-          sampleRate: audioSampleRate,
-          numberOfFrames: totalSamples,
-          numberOfChannels: audioChannels,
-          timestamp: 0,
-          data: planarData,
-        });
-
-        audioEncoder.encode(audioData);
-        audioData.close();
-        await audioEncoder.flush();
-        audioEncoder.close();
-      } catch (audioErr) {
-        console.warn('Skipping audio encode due to error:', audioErr);
+      let audioBuffer: AudioBuffer | null = null;
+      if (
+        includeAudio &&
+        typeof AudioEncoder !== 'undefined' &&
+        typeof AudioData !== 'undefined'
+      ) {
+        setProgressText(`${labelPrefix}Decoding audio track...`);
+        audioBuffer = await extractFullAudioBuffer(sourceVideoUrl);
       }
-    }
 
-    const workCanvas = document.createElement('canvas');
-    workCanvas.width = 1920;
-    workCanvas.height = 1080;
-    const frameDurationUs = Math.round((1 / fps) * 1_000_000);
+      const hasValidAudio = audioBuffer != null && audioBuffer.length > 0;
+      const audioSampleRate =
+        hasValidAudio && audioBuffer != null ? audioBuffer.sampleRate : 44100;
+      const audioChannels =
+        hasValidAudio && audioBuffer != null
+          ? Math.min(2, audioBuffer.numberOfChannels)
+          : 2;
 
-    for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
-      // Sample the middle of each output frame's time slot. Seeking to the
-      // exact slot boundary lands on the previous source frame for about one
-      // frame in three, which shows up as judder.
-      const timestampSec = Math.min(duration - 0.001, (frameIdx + 0.5) / fps);
-      await seekVideoTo(video, timestampSec);
+      const muxer = new Muxer({
+        target: new ArrayBufferTarget(),
+        video: {
+          codec: 'avc',
+          width: 1920,
+          height: 1080,
+        },
+        audio: hasValidAudio
+          ? {
+              codec: 'aac',
+              sampleRate: audioSampleRate,
+              numberOfChannels: audioChannels,
+            }
+          : undefined,
+        fastStart: 'in-memory',
+      });
 
-      drawAdFrame(workCanvas, template, variation, {
-        isPreview: false,
-        videoElement: video,
-        videoTransform: {
-          scale: videoScale,
-          offsetX: videoOffsetX,
-          offsetY: videoOffsetY,
+      const videoEncoder = new VideoEncoder({
+        output: (chunk, meta) => {
+          muxer.addVideoChunk(chunk, meta);
+        },
+        error: (err) => {
+          console.error('VideoEncoder error:', err);
         },
       });
 
-      const frameTimestampUs = Math.round((frameIdx / fps) * 1_000_000);
+      try {
+        videoEncoder.configure({
+          codec: 'avc1.640028',
+          width: 1920,
+          height: 1080,
+          bitrate: 8_000_000,
+          framerate: fps,
+        });
 
-      const videoFrame = new VideoFrame(workCanvas, {
-        timestamp: frameTimestampUs,
-        duration: frameDurationUs,
-      });
+        if (
+          hasValidAudio &&
+          audioBuffer != null &&
+          typeof AudioEncoder !== 'undefined' &&
+          typeof AudioData !== 'undefined'
+        ) {
+          try {
+            const audioEncoder = new AudioEncoder({
+              output: (chunk, meta) => {
+                muxer.addAudioChunk(chunk, meta);
+              },
+              error: (err) => {
+                console.warn('AudioEncoder error:', err);
+              },
+            });
 
-      videoEncoder.encode(videoFrame, {keyFrame: frameIdx % 60 === 0});
-      videoFrame.close();
+            audioEncoder.configure({
+              codec: 'mp4a.40.2',
+              sampleRate: audioSampleRate,
+              numberOfChannels: audioChannels,
+              bitrate: 128_000,
+            });
 
-      if (frameIdx % 5 === 0 || frameIdx === totalFrames - 1) {
-        const pct = Math.round(((frameIdx + 1) / totalFrames) * 100);
-        setProgressPercent(pct);
-        setProgressText(
-          `${labelPrefix}Encoding frame ${frameIdx + 1}/${totalFrames} (${pct}%)`,
-        );
-        await yieldBrowserFrame(workCanvas);
+            const totalSamples = audioBuffer.length;
+            const planarData = new Float32Array(totalSamples * audioChannels);
+            for (let ch = 0; ch < audioChannels; ch++) {
+              const channelData = audioBuffer.getChannelData(ch);
+              planarData.set(channelData, ch * totalSamples);
+            }
+
+            const audioData = new AudioData({
+              format: 'f32-planar',
+              sampleRate: audioSampleRate,
+              numberOfFrames: totalSamples,
+              numberOfChannels: audioChannels,
+              timestamp: 0,
+              data: planarData,
+            });
+
+            audioEncoder.encode(audioData);
+            audioData.close();
+            await audioEncoder.flush();
+            audioEncoder.close();
+          } catch (audioErr) {
+            console.warn('Skipping audio encode due to error:', audioErr);
+          }
+        }
+
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = 1920;
+        workCanvas.height = 1080;
+        const frameDurationUs = Math.round((1 / fps) * 1_000_000);
+
+        for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+          // Sample the middle of each output frame's time slot. Seeking to the
+          // exact slot boundary lands on the previous source frame for about one
+          // frame in three, which shows up as judder.
+          const timestampSec = Math.min(
+            duration - 0.001,
+            (frameIdx + 0.5) / fps,
+          );
+          await seekVideoTo(video, timestampSec);
+
+          drawAdFrame(workCanvas, template, variation, {
+            isPreview: false,
+            videoElement: video,
+            videoTransform: {
+              scale: videoScale,
+              offsetX: videoOffsetX,
+              offsetY: videoOffsetY,
+            },
+          });
+
+          const frameTimestampUs = Math.round((frameIdx / fps) * 1_000_000);
+
+          const videoFrame = new VideoFrame(workCanvas, {
+            timestamp: frameTimestampUs,
+            duration: frameDurationUs,
+          });
+
+          try {
+            videoEncoder.encode(videoFrame, {keyFrame: frameIdx % 60 === 0});
+          } finally {
+            videoFrame.close();
+          }
+
+          if (frameIdx % 5 === 0 || frameIdx === totalFrames - 1) {
+            const pct = Math.round(((frameIdx + 1) / totalFrames) * 100);
+            setProgressPercent(pct);
+            setProgressText(
+              `${labelPrefix}Encoding frame ${frameIdx + 1}/${totalFrames} (${pct}%)`,
+            );
+            await yieldBrowserFrame(workCanvas);
+          }
+        }
+
+        setProgressText(`${labelPrefix}Finalizing MP4 container...`);
+        await videoEncoder.flush();
+        videoEncoder.close();
+        muxer.finalize();
+
+        const buffer = muxer.target.buffer;
+        return new Blob([buffer], {type: 'video/mp4'});
+      } finally {
+        if (videoEncoder.state !== 'closed') {
+          try {
+            videoEncoder.close();
+          } catch {
+            // Ignore secondary encoder close errors during cleanup.
+          }
+        }
       }
+    } finally {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
     }
-
-    setProgressText(`${labelPrefix}Finalizing MP4 container...`);
-    await videoEncoder.flush();
-    videoEncoder.close();
-    muxer.finalize();
-
-    const buffer = muxer.target.buffer;
-    return new Blob([buffer], {type: 'video/mp4'});
   };
 
   const handleExportCurrentMP4 = async (): Promise<void> => {
