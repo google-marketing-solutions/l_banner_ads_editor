@@ -61,10 +61,14 @@ interface GeminiModelOption {
 
 const GEMINI_API_KEY_STORAGE = 'l_banner_gemini_api_key';
 
-const GEMINI_MODELS: readonly GeminiModelOption[] = [
-  {id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (推奨・高速)'},
-  {id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro'},
+/** Default and selectable Gemini 3+ models aligned with the solution BRD. */
+export const GEMINI_MODELS: readonly GeminiModelOption[] = [
+  {id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (推奨・高速)'},
+  {id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview'},
 ];
+
+/** Maximum number of ad copy variations generated per Gemini API request. */
+export const MAX_GEMINI_VARIATIONS = 20;
 
 interface FeedbackBanner {
   readonly type: 'error' | 'info';
@@ -605,16 +609,22 @@ Return ONLY valid JSON matching this schema:
 
             <div>
               <label className="text-[10px] text-gray-400 font-semibold uppercase block mb-1">
-                Number of Variations
+                Number of Variations (1-{MAX_GEMINI_VARIATIONS})
               </label>
               <input
                 type="number"
                 min={1}
-                max={10}
+                max={MAX_GEMINI_VARIATIONS}
                 value={generateCount}
                 onChange={(e) => {
                   setGenerateCount(
-                    Math.max(1, Math.min(10, Number(e.target.value) || 3)),
+                    Math.max(
+                      1,
+                      Math.min(
+                        MAX_GEMINI_VARIATIONS,
+                        Number(e.target.value) || 3,
+                      ),
+                    ),
                   );
                 }}
                 className="w-full px-2.5 py-1.5 text-xs font-mono"
