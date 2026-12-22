@@ -23,7 +23,7 @@
 import './App.css';
 
 import JSZip from 'jszip';
-import {Info, Layers} from 'lucide-react';
+import {BookOpen, Info, Layers, X} from 'lucide-react';
 import * as React from 'react';
 import {useEffect, useState} from 'react';
 
@@ -165,6 +165,8 @@ export function App(): React.ReactElement {
   const [customFonts, setCustomFonts] = useState<FontOption[]>([]);
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [appNotice, setAppNotice] = useState<string | null>(null);
+  const [isDocsOpen, setIsDocsOpen] = useState<boolean>(false);
+  const [docsLang, setDocsLang] = useState<'ja' | 'en'>('ja');
 
   useEffect(() => {
     void Promise.all(
@@ -173,6 +175,21 @@ export function App(): React.ReactElement {
       ),
     );
   }, []);
+
+  useEffect(() => {
+    if (!isDocsOpen) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsDocsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isDocsOpen]);
 
   const [variations, setVariations] = useState<AdVariation[]>(() => [
     {
@@ -421,11 +438,212 @@ export function App(): React.ReactElement {
           <a href="#/convert" className="header-link">
             Aspect Ratio Converter
           </a>
-          <a href="#workflow-guide" className="header-link">
-            Workflow Guide
-          </a>
+          <button
+            type="button"
+            onClick={() => {
+              setIsDocsOpen(true);
+            }}
+            className="header-link docs-trigger-btn">
+            <BookOpen size={14} />
+            <span>Workflow Guide / 仕様</span>
+          </button>
         </div>
       </header>
+
+      {isDocsOpen && (
+        <div
+          className="docs-modal-backdrop"
+          onClick={() => {
+            setIsDocsOpen(false);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="L-Banner Ads Editor Documentation">
+          <div
+            className="docs-modal-card premium-card"
+            onClick={(e) => {
+              e.stopPropagation();
+            }}>
+            <div className="docs-modal-header">
+              <div className="flex items-center gap-2">
+                <BookOpen size={18} className="text-rose-500" />
+                <h2 className="docs-modal-title">
+                  {docsLang === 'ja'
+                    ? 'L-Banner Ads Editor クイックガイド & 仕様'
+                    : 'L-Banner Ads Editor Quick Guide & Specs'}
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="docs-lang-toggle">
+                  <button
+                    type="button"
+                    aria-pressed={docsLang === 'ja'}
+                    className={`docs-lang-btn ${docsLang === 'ja' ? 'active' : ''}`}
+                    onClick={() => {
+                      setDocsLang('ja');
+                    }}>
+                    日本語
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={docsLang === 'en'}
+                    className={`docs-lang-btn ${docsLang === 'en' ? 'active' : ''}`}
+                    onClick={() => {
+                      setDocsLang('en');
+                    }}>
+                    EN
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDocsOpen(false);
+                  }}
+                  className="docs-close-btn"
+                  title="Close"
+                  aria-label="Close">
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="docs-modal-body">
+              {docsLang === 'ja' ? (
+                <>
+                  <div className="docs-section">
+                    <h3>1. 3ステップ制作ワークフロー</h3>
+                    <ol className="docs-list">
+                      <li>
+                        <strong>Step 1 (テンプレート＆文字配置):</strong>{' '}
+                        上＋左（逆L字・CTV推奨）、左＋下、または右＋下の3種類のL字レイアウト、帯サイズ、背景カラー（プリセット対応）、ブランドロゴ、テキスト枠（横書き・縦書き）を1920×1080キャンバス上でドラッグ＆リサイズ設定します。
+                      </li>
+                      <li>
+                        <strong>Step 2 (バリエーション管理・AI生成):</strong>{' '}
+                        スプレッドシート形式で複数パターンの訴求コピーや文字サイズを一括編集します。UTF-8
+                        BOM付きCSVの入出力や、Gemini 3+
+                        APIキー（ブラウザ内保存）によるコピー自動生成に対応しています。
+                      </li>
+                      <li>
+                        <strong>
+                          Step 3 (透過PNG / WebCodecs MP4書き出し):
+                        </strong>{' '}
+                        透過切り抜きPNGオーバーレイのZIP一括出力、またはマスター動画を合成したH.264/AAC
+                        MP4動画のハードウェア高速書き出しを行います。
+                      </li>
+                    </ol>
+                  </div>
+                  <div className="docs-section">
+                    <h3>2. 標準L字レイアウト座標仕様（1920×1080 FHD）</h3>
+                    <div className="docs-grid">
+                      <div className="docs-spec-box">
+                        <strong>上＋左 逆L字 (Top &amp; Left)</strong>
+                        <span>動画切り抜き枠: 1500×880 px (X=420, Y=200)</span>
+                        <span>左帯幅: 420px / 上帯高さ: 200px</span>
+                      </div>
+                      <div className="docs-spec-box">
+                        <strong>左＋下 L字 (Left &amp; Bottom)</strong>
+                        <span>動画切り抜き枠: 1500×840 px (X=420, Y=0)</span>
+                        <span>左帯幅: 420px / 下帯高さ: 240px</span>
+                      </div>
+                      <div className="docs-spec-box">
+                        <strong>右＋下 L字 (Right &amp; Bottom)</strong>
+                        <span>動画切り抜き枠: 1500×840 px (X=0, Y=0)</span>
+                        <span>右帯幅: 420px / 下帯高さ: 240px</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="docs-section">
+                    <h3>3. 日本語縦書き組版＆CSV仕様</h3>
+                    <ul className="docs-list">
+                      <li>
+                        <strong>縦書き自動補正:</strong> 長音符・括弧類（
+                        <code>ー〜（）「」『』【】</code>
+                        等）の90度回転、句読点・小書き仮名の位置補正、および最小14pxまでの自動フォント縮小（Auto-Fit）を備えています。
+                      </li>
+                      <li>
+                        <strong>CSVカラム構成:</strong>{' '}
+                        <code>Variation Name</code>（または{' '}
+                        <code>バリエーション名</code>）および各テキスト枠の{' '}
+                        <code>[Box Name]</code>,{' '}
+                        <code>[Box Name] [Font Size]</code>,{' '}
+                        <code>[Box Name] [Font]</code> 列に対応しています。
+                      </li>
+                    </ul>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="docs-section">
+                    <h3>1. 3-Step Production Workflow</h3>
+                    <ol className="docs-list">
+                      <li>
+                        <strong>Step 1 (Template &amp; Layout):</strong> Choose
+                        Top+Left (逆L字), Left+Bottom, or Right+Bottom L-shape,
+                        customize bar dimensions, pick brand theme colors,
+                        upload logos, and drag or resize text boxes on the
+                        1920×1080 canvas.
+                      </li>
+                      <li>
+                        <strong>Step 2 (Batch Variations &amp; AI):</strong>{' '}
+                        Edit variations in a spreadsheet view, import/export
+                        UTF-8 BOM CSV files for Excel/Sheets, or generate
+                        Japanese ad copy with your own Gemini 3+ API key.
+                      </li>
+                      <li>
+                        <strong>
+                          Step 3 (PNG &amp; WebCodecs MP4 Export):
+                        </strong>{' '}
+                        Export transparent PNG overlays as a ZIP archive or
+                        render hardware-accelerated 1920×1080 H.264/AAC MP4
+                        composite videos in the browser.
+                      </li>
+                    </ol>
+                  </div>
+                  <div className="docs-section">
+                    <h3>2. Default Layout Presets (1920×1080 FHD)</h3>
+                    <div className="docs-grid">
+                      <div className="docs-spec-box">
+                        <strong>Top &amp; Left L-Shape (逆L字)</strong>
+                        <span>Video Cutout: 1500×880 px (X=420, Y=200)</span>
+                        <span>Left Bar: 420px / Top Bar: 200px</span>
+                      </div>
+                      <div className="docs-spec-box">
+                        <strong>Left &amp; Bottom L-Shape</strong>
+                        <span>Video Cutout: 1500×840 px (X=420, Y=0)</span>
+                        <span>Left Bar: 420px / Bottom Bar: 240px</span>
+                      </div>
+                      <div className="docs-spec-box">
+                        <strong>Right &amp; Bottom L-Shape</strong>
+                        <span>Video Cutout: 1500×840 px (X=0, Y=0)</span>
+                        <span>Right Bar: 420px / Bottom Bar: 240px</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="docs-section">
+                    <h3>3. Japanese Typography &amp; CSV Schema</h3>
+                    <ul className="docs-list">
+                      <li>
+                        <strong>Vertical Typesetting (Tategaki):</strong>{' '}
+                        Automatically rotates macrons and brackets (
+                        <code>ー〜（）「」『』【】</code>), offsets punctuation
+                        and small kana, and auto-shrinks font sizes down to
+                        14px.
+                      </li>
+                      <li>
+                        <strong>CSV Columns:</strong>{' '}
+                        <code>Variation Name</code> followed by{' '}
+                        <code>[Box Name]</code>,{' '}
+                        <code>[Box Name] [Font Size]</code>, and{' '}
+                        <code>[Box Name] [Font]</code> for each text box.
+                      </li>
+                    </ul>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="app-main">
         {appNotice != null && (
