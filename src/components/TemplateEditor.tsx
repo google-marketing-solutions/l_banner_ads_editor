@@ -102,6 +102,19 @@ const COORD_FIELDS: ReadonlyArray<'x' | 'y' | 'width' | 'height'> = [
   'height',
 ];
 
+/** Preset background colors for one-click L-Banner theme selection. */
+export const PRESET_BG_COLORS: ReadonlyArray<{
+  readonly hex: string;
+  readonly label: string;
+}> = [
+  {hex: '#E11D48', label: 'OLED Rose'},
+  {hex: '#1E293B', label: 'Slate Navy'},
+  {hex: '#003B70', label: 'Royal Blue'},
+  {hex: '#0F172A', label: 'Obsidian'},
+  {hex: '#065F46', label: 'Emerald'},
+  {hex: '#B45309', label: 'Amber'},
+];
+
 function clampBoxesToNewDimensions(
   prevTemplate: TemplateConfig,
   newLWidth: number,
@@ -1042,9 +1055,49 @@ export const TemplateEditor: React.FC<TemplateEditorProps> = ({
             </div>
 
             <div>
-              <label className="text-[10px] text-gray-400 font-semibold uppercase block mb-1">
-                Banner BG Color
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                <label className="text-[10px] text-gray-400 font-semibold uppercase block">
+                  Banner BG Color
+                </label>
+                <div
+                  className="flex items-center gap-1"
+                  aria-label="Preset Background Colors">
+                  {PRESET_BG_COLORS.map((preset) => {
+                    const isActive =
+                      template.backgroundColor.toUpperCase() === preset.hex;
+                    return (
+                      <button
+                        key={preset.hex}
+                        type="button"
+                        onClick={() => {
+                          onUpdateTemplate((prev) => ({
+                            ...prev,
+                            backgroundColor: preset.hex,
+                          }));
+                          onUpdateGlobalStyle((prev) => ({
+                            ...prev,
+                            backgroundColor: preset.hex,
+                          }));
+                        }}
+                        title={`${preset.label} (${preset.hex})`}
+                        aria-label={`Select ${preset.label} (${preset.hex})`}
+                        className="rounded-full cursor-pointer transition p-0"
+                        style={{
+                          width: '14px',
+                          height: '14px',
+                          backgroundColor: preset.hex,
+                          border: isActive
+                            ? '2px solid #ffffff'
+                            : '1px solid rgba(255, 255, 255, 0.35)',
+                          boxShadow: isActive
+                            ? '0 0 0 2px rgba(244, 63, 94, 0.65)'
+                            : 'none',
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
               <div className="flex items-center gap-1.5">
                 <input
                   type="color"

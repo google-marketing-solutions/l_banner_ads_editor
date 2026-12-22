@@ -45,7 +45,7 @@ const SAMPLE_VARIATION: AdVariation = {
 };
 
 describe('TemplateEditor component', () => {
-  it('renders the template layout controls and configured text box names', () => {
+  it('renders the template layout controls, preset background color swatches, and configured text box names', () => {
     const markup = renderToStaticMarkup(
       <TemplateEditor
         template={DEFAULT_TEMPLATES[0]}
@@ -68,5 +68,11 @@ describe('TemplateEditor component', () => {
 
     expect(markup).toContain('Top Headline (上見出し)');
     expect(markup).toContain('Left Vertical (左縦書き)');
+    expect(markup).toContain('OLED Rose (#E11D48)');
+    expect(markup).toContain('Slate Navy (#1E293B)');
+    expect(markup).toContain('Royal Blue (#003B70)');
+    expect(markup).toContain('Obsidian (#0F172A)');
+    expect(markup).toContain('Emerald (#065F46)');
+    expect(markup).toContain('Amber (#B45309)');
   });
 });
